@@ -23,7 +23,7 @@ const storage = multer.diskStorage({
 const upload = multer({ storage: storage });
 
 // Middleware pour autoriser les requêtes CORS
-app.use(cors({ origin: "http://localhost:3001" }));
+app.use(cors({ origin: "https://plateforme-du-drone.vercel.app/" }));
 
 // Middleware pour parser le corps de la requête en JSON
 app.use(express.json());
