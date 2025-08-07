@@ -194,42 +194,77 @@ app.delete("/projects/:id", async (req, res) => {
 // Route /audio (identique)
 app.post("/audio", (req, res) => {
   const { audioLink } = req.body;
-  if (!audioLink) return res.status(400).send("Lien audio manquant !");
+  
+  if (!audioLink) {
+    return res.status(400).json({ error: "Lien audio manquant" });
+  }
 
-  const fileName = path.basename(audioLink);
+  // Extraction du nom simple (sans .wav)
+  const fileName = path.basename(audioLink).replace('.wav', '');
   currentAudioLink = audioLink;
 
   mqttClient.publish(MQTT_TOPIC_LINK, fileName, { qos: 1 }, (err) => {
     if (err) {
-      console.error("Erreur d'envoi MQTT:", err);
-      return res.status(500).json({ error: "Erreur d'envoi du lien audio" });
+      console.error("Erreur MQTT:", err);
+      return res.status(500).json({ error: "Échec de l'envoi MQTT" });
     }
-    res.json({ message: "Lien audio envoyé au drone !", audioLink });
+    
+    res.json({ 
+      success: true,
+      message: `Message "${fileName}" stocké sur le drone`,
+      fileName
+    });
   });
 });
 
 // Route /set-message (identique)
 app.post('/set-message', async (req, res) => {
-  const { audioLink } = req.body;
-  
-  // Récupère le projet depuis la DB pour avoir le nom original
-  const project = await Location.findOne({ audioLink });
-  if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
-
-  const fileName = project.originalFilename.replace('.wav', ''); // "A1.wav" -> "A1"
-  currentMessage = fileName;
-  messageLock = true;
-
-  mqttClient.publish(MQTT_TOPIC_GET, JSON.stringify({ currentMessage: fileName }), (err) => {
-    if (err) {
-      messageLock = false;
-      return res.status(500).json({ error: "Erreur MQTT" });
+  try {
+    const { audioLink } = req.body;
+    
+    if (!audioLink) {
+      return res.status(400).json({ 
+        success: false,
+        error: 'audioLink is required' 
+      });
     }
-    res.json({ 
-      success: true, 
-      message: `Diffusion lancée : Message "${fileName}" envoyé au drone` // <- Message clair
+
+    const project = await Location.findOne({ audioLink });
+    if (!project) {
+      return res.status(404).json({ 
+        success: false,
+        error: 'Projet non trouvé' 
+      });
+    }
+
+    const fileName = project.originalFilename?.replace('.wav', '') || path.basename(audioLink);
+    
+    currentMessage = fileName;
+    messageLock = true;
+
+    mqttClient.publish(MQTT_TOPIC_GET, JSON.stringify({ 
+      currentMessage: fileName 
+    }), { qos: 1 }, (err) => {
+      if (err) {
+        messageLock = false;
+        throw new Error("Erreur MQTT");
+      }
+      
+      res.json({ 
+        success: true, 
+        message: `Message "${fileName}" envoyé au drone`,
+        fileName 
+      });
     });
-  });
+
+  } catch (error) {
+    console.error("Erreur dans /set-message:", error);
+    res.status(500).json({ 
+      success: false,
+      error: error.message,
+      details: "Échec du lancement de la diffusion" 
+    });
+  }
 });
 
 // Route /set-baseurl (identique)
