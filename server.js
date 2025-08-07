@@ -100,11 +100,13 @@ mqttClient.on("message", (topic, message) => {
 app.post("/upload", upload.single("audio"), async (req, res) => {
   try {
     const { coordinates, title } = req.body;
+    const originalFilename = req.file.filename; // Ex: "A1.wav"
     const originalPath = req.file.path;
-    const convertedFilename = req.file.filename.replace('.wav', '1.wav');
+
+    // 1. Conversion audio avec FFmpeg (identique à ton besoin)
+    const convertedFilename = originalFilename.replace('.wav', '1.wav'); // Ex: "A11.wav"
     const convertedPath = path.join('uploads', convertedFilename);
 
-    // Conversion FFmpeg (identique)
     await new Promise((resolve, reject) => {
       ffmpeg(originalPath)
         .audioCodec('pcm_s16le')
@@ -112,35 +114,55 @@ app.post("/upload", upload.single("audio"), async (req, res) => {
         .audioChannels(2)
         .format('wav')
         .on('end', () => {
-          fs.unlinkSync(originalPath);
+          fs.unlinkSync(originalPath); // Supprime le fichier original après conversion
           resolve();
         })
-        .on('error', reject)
+        .on('error', (err) => {
+          fs.unlinkSync(originalPath); // Nettoyage même en cas d'erreur
+          reject(err);
+        })
         .save(convertedPath);
     });
 
-    // Upload vers Cloudinary (nouveau)
-    const result = await cloudinary.uploader.upload(convertedPath, {
-      resource_type: "video", // Pour les fichiers audio
-      folder: "drone-audios"
+    // 2. Upload vers Cloudinary
+    const cloudinaryResponse = await cloudinary.uploader.upload(convertedPath, {
+      resource_type: "video", // Nécessaire pour l'audio
+      folder: "drone-audios",
+      public_id: `audio_${Date.now()}`, // Évite les conflits de noms
     });
-    fs.unlinkSync(convertedPath); // Supprime le fichier local après upload
 
-    // Sauvegarde en DB (identique)
-    const location = new Location({ 
-      coordinates: JSON.parse(coordinates), 
-      audioLink: result.secure_url, 
-      title 
+    // 3. Suppression du fichier temporaire après upload
+    fs.unlinkSync(convertedPath);
+
+    // 4. Sauvegarde dans MongoDB
+    const location = new Location({
+      coordinates: JSON.parse(coordinates),
+      audioLink: cloudinaryResponse.secure_url,
+      originalFilename, // Stocke le nom original (ex: "A1.wav")
+      title,
     });
     await location.save();
 
+    // Réponse optimisée
     res.json({
-      message: "Données sauvegardées avec succès.",
-      audioLink: result.secure_url
+      success: true,
+      message: "Audio uploadé et converti avec succès !",
+      audioLink: cloudinaryResponse.secure_url,
+      originalFilename, // Renvoie aussi le nom original au frontend
     });
+
   } catch (error) {
     console.error("Erreur dans /upload :", error);
-    res.status(500).send(error.message);
+    
+    // Nettoyage des fichiers temporaires en cas d'erreur
+    if (fs.existsSync(originalPath)) fs.unlinkSync(originalPath);
+    if (fs.existsSync(convertedPath)) fs.unlinkSync(convertedPath);
+
+    res.status(500).json({
+      success: false,
+      error: "Échec de l'upload",
+      details: error.message,
+    });
   }
 });
 
@@ -187,21 +209,26 @@ app.post("/audio", (req, res) => {
 });
 
 // Route /set-message (identique)
-app.post('/set-message', (req, res) => {
+app.post('/set-message', async (req, res) => {
   const { audioLink } = req.body;
-  if (!audioLink) return res.status(400).json({ error: 'audioLink is required' });
+  
+  // Récupère le projet depuis la DB pour avoir le nom original
+  const project = await Location.findOne({ audioLink });
+  if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-  const fileName = path.basename(audioLink, '.wav');
+  const fileName = project.originalFilename.replace('.wav', ''); // "A1.wav" -> "A1"
   currentMessage = fileName;
   messageLock = true;
 
-  mqttClient.publish(MQTT_TOPIC_GET, JSON.stringify({ currentMessage: fileName }), { qos: 1 }, (err) => {
+  mqttClient.publish(MQTT_TOPIC_GET, JSON.stringify({ currentMessage: fileName }), (err) => {
     if (err) {
       messageLock = false;
-      console.error("Erreur d'envoi MQTT:", err);
-      return res.status(500).json({ error: "Erreur d'envoi du message" });
+      return res.status(500).json({ error: "Erreur MQTT" });
     }
-    res.json({ success: true, message: `Message "${fileName}" envoyé au drone` });
+    res.json({ 
+      success: true, 
+      message: `Diffusion lancée : Message "${fileName}" envoyé au drone` // <- Message clair
+    });
   });
 });
 
@@ -235,5 +262,4 @@ app.listen(PORT, () => {
   console.log(`Serveur démarré sur http://localhost:${PORT}`);
   console.log(`URL de base: ${baseServerUrl}`);
   console.log(`Broker MQTT: ${MQTT_BROKER}`);
-
 });
