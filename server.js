@@ -30,7 +30,7 @@ const mqttClient = mqtt.connect(MQTT_BROKER);
 
 // Middleware CORS (identique)
 app.use(cors({
-  origin: ["*", "http://localhost:3001", "https://b82e-41-216-53-81.ngrok-free.app",""],
+  origin: ["*", "http://localhost:3001", "https://b82e-41-216-53-81.ngrok-free.app","https://dashboard-drone-diffuseur.vercel.app"],
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
   allowedHeaders: ["Content-Type", "Authorization", "ngrok-skip-browser-warning", "x-requested-with"],
   credentials: true,
@@ -235,4 +235,5 @@ app.listen(PORT, () => {
   console.log(`Serveur démarré sur http://localhost:${PORT}`);
   console.log(`URL de base: ${baseServerUrl}`);
   console.log(`Broker MQTT: ${MQTT_BROKER}`);
+
 });
