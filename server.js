@@ -219,52 +219,26 @@ app.post("/audio", (req, res) => {
 
 // Route /set-message (identique)
 app.post('/set-message', async (req, res) => {
-  try {
-    const { audioLink } = req.body;
-    
-    if (!audioLink) {
-      return res.status(400).json({ 
-        success: false,
-        error: 'audioLink is required' 
-      });
+  const { audioLink } = req.body;
+  
+  // Récupère le projet depuis la DB pour avoir le nom original
+  const project = await Location.findOne({ audioLink });
+  if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+  const fileName = project.originalFilename.replace('.wav', ''); // "A1.wav" -> "A1"
+  currentMessage = fileName;
+  messageLock = true;
+
+  mqttClient.publish(MQTT_TOPIC_GET, JSON.stringify({ currentMessage: fileName }), (err) => {
+    if (err) {
+      messageLock = false;
+      return res.status(500).json({ error: "Erreur MQTT" });
     }
-
-    const project = await Location.findOne({ audioLink });
-    if (!project) {
-      return res.status(404).json({ 
-        success: false,
-        error: 'Projet non trouvé' 
-      });
-    }
-
-    const fileName = project.originalFilename?.replace('.wav', '') || path.basename(audioLink);
-    
-    currentMessage = fileName;
-    messageLock = true;
-
-    mqttClient.publish(MQTT_TOPIC_GET, JSON.stringify({ 
-      currentMessage: fileName 
-    }), { qos: 1 }, (err) => {
-      if (err) {
-        messageLock = false;
-        throw new Error("Erreur MQTT");
-      }
-      
-      res.json({ 
-        success: true, 
-        message: `Message "${fileName}" envoyé au drone`,
-        fileName 
-      });
+    res.json({ 
+      success: true, 
+      message: `Diffusion lancée : Message "${fileName}" envoyé au drone` // <- Message clair
     });
-
-  } catch (error) {
-    console.error("Erreur dans /set-message:", error);
-    res.status(500).json({ 
-      success: false,
-      error: error.message,
-      details: "Échec du lancement de la diffusion" 
-    });
-  }
+  });
 });
 
 // Route /set-baseurl (identique)
@@ -298,4 +272,5 @@ app.listen(PORT, () => {
   console.log(`URL de base: ${baseServerUrl}`);
   console.log(`Broker MQTT: ${MQTT_BROKER}`);
 });
+
 
