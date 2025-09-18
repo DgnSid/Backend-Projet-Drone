@@ -125,11 +125,15 @@ app.post("/upload", upload.single("audio"), async (req, res) => {
     });
 
     // 2. Upload vers Cloudinary
-    const cloudinaryResponse = await cloudinary.uploader.upload(convertedPath, {
-      resource_type: "video", // Nécessaire pour l'audio
-      folder: "drone-audios",
-      public_id: `audio_${Date.now()}`, // Évite les conflits de noms
-    });
+   const publicId = path.parse(convertedFilename).name; // Ex: "A11"
+
+  const cloudinaryResponse = await cloudinary.uploader.upload(convertedPath, {
+  resource_type: "video",
+  folder: "drone-audios",
+  public_id: publicId, // <-- Cloudinary va enregistrer avec ce nom
+  overwrite: true // pour écraser si le même nom existe déjà
+});
+
 
     // 3. Suppression du fichier temporaire après upload
     fs.unlinkSync(convertedPath);
@@ -298,3 +302,4 @@ app.listen(PORT, () => {
   console.log(`URL de base: ${baseServerUrl}`);
   console.log(`Broker MQTT: ${MQTT_BROKER}`);
 });
+
