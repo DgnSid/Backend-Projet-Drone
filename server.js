@@ -6,6 +6,7 @@ const path = require("path");
 const mqtt = require("mqtt");
 const cloudinary = require("cloudinary").v2;
 const fs = require("fs");
+const axios = require("axios");
 require("dotenv").config();
 
 
@@ -195,7 +196,7 @@ app.delete("/projects/:id", async (req, res) => {
   }
 });
 
-// Route /audio (identique)
+// Route /audio (MODIFIÉE)
 app.post("/audio", (req, res) => {
   const { audioLink } = req.body;
   
@@ -203,8 +204,8 @@ app.post("/audio", (req, res) => {
     return res.status(400).json({ error: "Lien audio manquant" });
   }
 
-  // Extraction du nom simple (sans .wav)
-  const fileName = path.basename(audioLink).replace('.wav', '');
+  // Extraction du nom COMPLET avec extension .wav
+  const fileName = path.basename(audioLink); // Garde le ".wav"
   currentAudioLink = audioLink;
 
   mqttClient.publish(MQTT_TOPIC_LINK, fileName, { qos: 1 }, (err) => {
@@ -220,6 +221,7 @@ app.post("/audio", (req, res) => {
     });
   });
 });
+
 
 // Route /set-message (identique)
 app.post('/set-message', async (req, res) => {
@@ -286,6 +288,7 @@ app.post('/set-baseurl', (req, res) => {
   });
 });
 
+
 // Routes de compatibilité (identiques)
 app.get('/link', (req, res) => {
   res.status(410).json({ error: 'Utilisez MQTT maintenant' });
@@ -302,4 +305,3 @@ app.listen(PORT, () => {
   console.log(`URL de base: ${baseServerUrl}`);
   console.log(`Broker MQTT: ${MQTT_BROKER}`);
 });
-
