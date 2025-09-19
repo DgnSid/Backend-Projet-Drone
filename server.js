@@ -6,7 +6,6 @@ const path = require("path");
 const mqtt = require("mqtt");
 const cloudinary = require("cloudinary").v2;
 const fs = require("fs");
-const axios = require("axios");
 require("dotenv").config();
 
 
@@ -287,22 +286,6 @@ app.post('/set-baseurl', (req, res) => {
   });
 });
 
-
-
-app.get("/uploads/:filename", async (req, res) => {
-  try {
-    const { filename } = req.params;
-    const cloudinaryUrl = `https://res.cloudinary.com/dyfbqfodx/video/upload/drone-audios/${filename}`;
-    
-    const response = await axios.get(cloudinaryUrl, { responseType: "stream" });
-    res.setHeader("Content-Type", "audio/wav");
-    response.data.pipe(res);
-  } catch (err) {
-    res.status(404).json({ error: "Fichier introuvable" });
-  }
-});
-
-
 // Routes de compatibilité (identiques)
 app.get('/link', (req, res) => {
   res.status(410).json({ error: 'Utilisez MQTT maintenant' });
@@ -319,3 +302,4 @@ app.listen(PORT, () => {
   console.log(`URL de base: ${baseServerUrl}`);
   console.log(`Broker MQTT: ${MQTT_BROKER}`);
 });
+
