@@ -6,7 +6,9 @@ const path = require("path");
 const mqtt = require("mqtt");
 const cloudinary = require("cloudinary").v2;
 const fs = require("fs");
+import axios from "axios";
 require("dotenv").config();
+
 
 const app = express();
 
@@ -125,15 +127,14 @@ app.post("/upload", upload.single("audio"), async (req, res) => {
     });
 
     // 2. Upload vers Cloudinary
-   const publicId = path.parse(convertedFilename).name; // Ex: "A11"
+  const publicId = path.parse(convertedFilename).name; // Ex: "A11"
 
-  const cloudinaryResponse = await cloudinary.uploader.upload(convertedPath, {
+const cloudinaryResponse = await cloudinary.uploader.upload(convertedPath, {
   resource_type: "video",
   folder: "drone-audios",
   public_id: publicId, // <-- Cloudinary va enregistrer avec ce nom
   overwrite: true // pour écraser si le même nom existe déjà
 });
-
 
     // 3. Suppression du fichier temporaire après upload
     fs.unlinkSync(convertedPath);
@@ -286,6 +287,22 @@ app.post('/set-baseurl', (req, res) => {
   });
 });
 
+
+
+app.get("/uploads/:filename", async (req, res) => {
+  try {
+    const { filename } = req.params;
+    const cloudinaryUrl = `https://res.cloudinary.com/dyfbqfodx/video/upload/drone-audios/${filename}`;
+    
+    const response = await axios.get(cloudinaryUrl, { responseType: "stream" });
+    res.setHeader("Content-Type", "audio/wav");
+    response.data.pipe(res);
+  } catch (err) {
+    res.status(404).json({ error: "Fichier introuvable" });
+  }
+});
+
+
 // Routes de compatibilité (identiques)
 app.get('/link', (req, res) => {
   res.status(410).json({ error: 'Utilisez MQTT maintenant' });
@@ -302,4 +319,3 @@ app.listen(PORT, () => {
   console.log(`URL de base: ${baseServerUrl}`);
   console.log(`Broker MQTT: ${MQTT_BROKER}`);
 });
-
