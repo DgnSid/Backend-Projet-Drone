@@ -6,7 +6,7 @@ const path = require("path");
 const mqtt = require("mqtt");
 const cloudinary = require("cloudinary").v2;
 const fs = require("fs");
-import axios from "axios";
+const axios = require("axios");
 require("dotenv").config();
 
 
