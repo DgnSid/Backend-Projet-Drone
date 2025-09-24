@@ -223,7 +223,6 @@ app.post("/audio", (req, res) => {
 });
 
 
-// Route /set-message (identique)
 app.post('/set-message', async (req, res) => {
   try {
     const { audioLink } = req.body;
@@ -243,7 +242,8 @@ app.post('/set-message', async (req, res) => {
       });
     }
 
-    const fileName = project.originalFilename?.replace('.wav', '') || path.basename(audioLink);
+    // CORRECTION : Utiliser le nom du fichier Cloudinary (sans modification)
+    const fileName = path.basename(audioLink); // "A11.wav"
     
     currentMessage = fileName;
     messageLock = true;
@@ -305,3 +305,4 @@ app.listen(PORT, () => {
   console.log(`URL de base: ${baseServerUrl}`);
   console.log(`Broker MQTT: ${MQTT_BROKER}`);
 });
+
